@@ -14,3 +14,13 @@ node_modules
 .next/
 .DS_Store
 *.tsbuildinfo
+
+# Secrets: every env file except the documented example
+.env*
+!.env.example
+
+# Uploaded images and half-written files of the local storage backend
+data/uploads/
+data/.*.tmp
+public/uploads/*
+!public/uploads/.gitkeep

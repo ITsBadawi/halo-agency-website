@@ -38,10 +38,10 @@ export function Footer() {
               className="object-contain"
             />
           </div>
-          <span className="text-xl font-bold tracking-tight text-white font-sans">
+          <span dir="ltr" className="text-xl font-bold tracking-tight text-white font-sans">
             HALO<span className="text-purple-400">.</span>
           </span>
-          <span className="text-xs text-neutral-500 ml-2 hidden sm:inline font-sans">
+          <span className="text-xs text-neutral-500 ms-2 hidden sm:inline font-sans">
             |&nbsp;&nbsp;{tagline}
           </span>
         </div>

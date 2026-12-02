@@ -13,7 +13,7 @@ export function LanguageToggle() {
       aria-label="Language selector"
       className="inline-flex items-center gap-1 p-1 rounded-full bg-black/40 backdrop-blur-xl border border-white/15 shadow-xl shadow-black/50 select-none"
     >
-      <div className="pl-2 pr-1 text-purple-400/80">
+      <div className="ps-2 pe-1 text-purple-400/80">
         <Globe className="w-3.5 h-3.5" />
       </div>
 

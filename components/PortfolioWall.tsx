@@ -1,83 +1,24 @@
 'use client'
 
-import React, { useEffect, useRef } from 'react'
+import React from 'react'
 import Image from 'next/image'
-import gsap from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { motion } from 'framer-motion'
 import { LuxuryHeading } from '@/components/LuxuryHeading'
 import { useLanguage } from '@/context/LanguageContext'
 import { useSiteContent } from '@/context/SiteContentContext'
+import { defaultSiteContent } from '@/lib/contentTypes'
 
 // Curated high-aesthetic images fallback
-const defaultRow1Images = [
-  'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1507238691740-187a5b1d37b8?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1541701494587-cb58502866ab?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1523726491678-bf852e717f6a?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1634017839464-5c339ebe3cb4?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1558655146-d09347e92766?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1579783902614-a3fb3927b675?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=1000&q=85',
-]
-
-const defaultRow2Images = [
-  'https://images.unsplash.com/photo-1523726491678-bf852e717f6a?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1634017839464-5c339ebe3cb4?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1558655146-d09347e92766?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1507238691740-187a5b1d37b8?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1541701494587-cb58502866ab?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&fit=crop&w=1000&q=85',
-]
-
-const defaultRow3Images = [
-  'https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1579783902614-a3fb3927b675?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1523726491678-bf852e717f6a?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1634017839464-5c339ebe3cb4?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1541701494587-cb58502866ab?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1507238691740-187a5b1d37b8?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=1000&q=85',
-]
-
-const defaultRow4Images = [
-  'https://images.unsplash.com/photo-1634017839464-5c339ebe3cb4?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1541701494587-cb58502866ab?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1507238691740-187a5b1d37b8?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1579783902614-a3fb3927b675?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1523726491678-bf852e717f6a?auto=format&fit=crop&w=1000&q=85',
-]
+const defaultRows = defaultSiteContent.portfolioWall
 
 export function PortfolioWall() {
   const { t, isRTL } = useLanguage()
   const { content } = useSiteContent()
 
-  const r1 = content?.portfolioWall?.row1?.length ? content.portfolioWall.row1 : defaultRow1Images
-  const r2 = content?.portfolioWall?.row2?.length ? content.portfolioWall.row2 : defaultRow2Images
-  const r3 = content?.portfolioWall?.row3?.length ? content.portfolioWall.row3 : defaultRow3Images
-  const r4 = content?.portfolioWall?.row4?.length ? content.portfolioWall.row4 : defaultRow4Images
+  const r1 = content?.portfolioWall?.row1?.length ? content.portfolioWall.row1 : defaultRows.row1
+  const r2 = content?.portfolioWall?.row2?.length ? content.portfolioWall.row2 : defaultRows.row2
+  const r3 = content?.portfolioWall?.row3?.length ? content.portfolioWall.row3 : defaultRows.row3
+  const r4 = content?.portfolioWall?.row4?.length ? content.portfolioWall.row4 : defaultRows.row4
 
   // Ensure minimum elements for seamless loop
   const fullRow1 = r1.length > 5 ? [...r1, ...r1] : [...r1, ...r1, ...r1, ...r1]
@@ -111,7 +52,7 @@ export function PortfolioWall() {
               number: '04',
               category: badge,
             }}
-            align={isRTL ? "right" : "left"}
+            align="start"
             titleClassName="text-2xl sm:text-3xl md:text-4xl font-normal leading-[1.22]"
           />
         </div>
@@ -135,6 +76,8 @@ export function PortfolioWall() {
             {fullRow1.map((src, i) => (
               <div
                 key={`r1-${i}`}
+                // The second copy only makes the loop seamless: screen readers skip it
+                aria-hidden={i >= r1.length || undefined}
                 className="group relative w-[170px] sm:w-[240px] md:w-[320px] lg:w-[380px] h-[90px] sm:h-[120px] md:h-[145px] lg:h-[165px] flex-shrink-0 rounded-xl sm:rounded-2xl md:rounded-3xl overflow-hidden border border-white/10 bg-neutral-900 shadow-2xl shadow-black/80 cursor-pointer"
               >
                 <Image
@@ -156,6 +99,8 @@ export function PortfolioWall() {
             {fullRow2.map((src, i) => (
               <div
                 key={`r2-${i}`}
+                // The second copy only makes the loop seamless: screen readers skip it
+                aria-hidden={i >= r2.length || undefined}
                 className="group relative w-[180px] sm:w-[250px] md:w-[340px] lg:w-[400px] h-[90px] sm:h-[120px] md:h-[145px] lg:h-[165px] flex-shrink-0 rounded-xl sm:rounded-2xl md:rounded-3xl overflow-hidden border border-white/10 bg-neutral-900 shadow-2xl shadow-black/80 cursor-pointer"
               >
                 <Image
@@ -177,6 +122,8 @@ export function PortfolioWall() {
             {fullRow3.map((src, i) => (
               <div
                 key={`r3-${i}`}
+                // The second copy only makes the loop seamless: screen readers skip it
+                aria-hidden={i >= r3.length || undefined}
                 className="group relative w-[170px] sm:w-[240px] md:w-[320px] lg:w-[380px] h-[90px] sm:h-[120px] md:h-[145px] lg:h-[165px] flex-shrink-0 rounded-xl sm:rounded-2xl md:rounded-3xl overflow-hidden border border-white/10 bg-neutral-900 shadow-2xl shadow-black/80 cursor-pointer"
               >
                 <Image
@@ -198,6 +145,8 @@ export function PortfolioWall() {
             {fullRow4.map((src, i) => (
               <div
                 key={`r4-${i}`}
+                // The second copy only makes the loop seamless: screen readers skip it
+                aria-hidden={i >= r4.length || undefined}
                 className="group relative w-[180px] sm:w-[250px] md:w-[340px] lg:w-[400px] h-[90px] sm:h-[120px] md:h-[145px] lg:h-[165px] flex-shrink-0 rounded-xl sm:rounded-2xl md:rounded-3xl overflow-hidden border border-white/10 bg-neutral-900 shadow-2xl shadow-black/80 cursor-pointer"
               >
                 <Image

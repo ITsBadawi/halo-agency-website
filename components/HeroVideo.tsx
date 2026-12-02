@@ -8,6 +8,10 @@ import { smoothScrollTo } from '@/lib/smoothScroll'
 import { useLanguage } from '@/context/LanguageContext'
 import { useSiteContent } from '@/context/SiteContentContext'
 
+// Screens that show more pixels than 1080p has. Phones stay on 1080p: the 4K file is an upscale,
+// and at their size the two cannot be told apart.
+const LARGE_SCREEN = '(min-width: 1921px), (min-width: 1281px) and (min-resolution: 1.5dppx), (min-width: 768px) and (min-resolution: 2dppx)'
+
 export function HeroVideo() {
   const { t, isRTL } = useLanguage()
   const { content } = useSiteContent()
@@ -34,7 +38,8 @@ export function HeroVideo() {
         preload="auto"
         className="absolute inset-0 w-full h-full object-cover select-none pointer-events-none filter brightness-90"
       >
-        <source src="/videos/main-hero.mp4" type="video/mp4" />
+        <source src="/videos/main-hero.mp4" type="video/mp4" media={LARGE_SCREEN} />
+        <source src="/videos/main-hero-1080.mp4" type="video/mp4" />
       </video>
 
       {/* Subtle Cinematic Vignette & Dark Overlays */}

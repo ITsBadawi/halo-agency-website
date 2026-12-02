@@ -13,7 +13,8 @@ export interface LuxuryHeadingProps {
     category?: string
   }
   badgeCustom?: React.ReactNode
-  align?: 'left' | 'right' | 'center'
+  // Logical side: 'start' is the left in English and the right in Arabic
+  align?: 'start' | 'end' | 'center'
   className?: string
   titleClassName?: string
   highlightClassName?: string
@@ -117,7 +118,7 @@ export function LuxuryHeading({
   subtitle,
   badge,
   badgeCustom,
-  align = 'left',
+  align = 'start',
   className = '',
   titleClassName = '',
   highlightClassName = '',
@@ -125,14 +126,14 @@ export function LuxuryHeading({
   delayOffset = 0,
   once = false,
 }: LuxuryHeadingProps) {
-  const isRight = align === 'right'
+  const isEnd = align === 'end'
   const isCenter = align === 'center'
 
   const alignmentClasses = isCenter
     ? 'items-center text-center'
-    : isRight
-    ? 'items-start sm:items-end text-left sm:text-right'
-    : 'items-start text-left'
+    : isEnd
+    ? 'items-start sm:items-end text-start sm:text-end'
+    : 'items-start text-start'
 
   const words = title.trim().split(/\s+/)
 
@@ -157,7 +158,7 @@ export function LuxuryHeading({
           className={`mb-4 flex ${
             isCenter
               ? 'justify-center'
-              : isRight
+              : isEnd
               ? 'justify-start sm:justify-end'
               : 'justify-start'
           }`}
@@ -199,7 +200,7 @@ export function LuxuryHeading({
           ))}
 
           {highlight && (
-            <span className="inline-block overflow-hidden py-0.5 ml-[0.1em]">
+            <span className="inline-block overflow-hidden py-0.5 ms-[0.1em]">
               <motion.span
                 variants={highlightVariants}
                 className={`inline-block italic font-serif font-light luxury-text-shimmer drop-shadow-[0_2px_22px_rgba(168,85,247,0.45)] ${highlightClassName}`}

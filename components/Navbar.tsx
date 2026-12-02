@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useId, useRef } from 'react'
 import Image from 'next/image'
 import { ArrowUpRight, Menu, X } from 'lucide-react'
 import { smoothScrollTo } from '@/lib/smoothScroll'
@@ -14,7 +14,10 @@ interface NavbarProps {
 export function Navbar({ activeSection = 'hero' }: NavbarProps) {
   const [scrolled, setScrolled] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
-  const { t, isRTL } = useLanguage()
+  const menuId = useId()
+  const menuRef = useRef<HTMLDivElement>(null)
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
+  const { t } = useLanguage()
 
   useEffect(() => {
     const handleScroll = () => {
@@ -24,6 +27,18 @@ export function Navbar({ activeSection = 'hero' }: NavbarProps) {
     handleScroll()
     return () => window.removeEventListener('scroll', handleScroll)
   }, [])
+
+  useEffect(() => {
+    if (!mobileOpen) return
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      // The focused element disappears with the menu
+      if (menuRef.current?.contains(document.activeElement)) menuButtonRef.current?.focus()
+      setMobileOpen(false)
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [mobileOpen])
 
   const scrollTo = (id: string) => {
     smoothScrollTo(id, 1200)
@@ -62,7 +77,7 @@ export function Navbar({ activeSection = 'hero' }: NavbarProps) {
               priority
             />
           </div>
-          <span className="text-xl font-bold tracking-tight text-white flex items-center font-sans">
+          <span dir="ltr" className="text-xl font-bold tracking-tight text-white flex items-center font-sans">
             HALO<span className="text-purple-400 ml-0.5">.</span>
           </span>
         </button>
@@ -73,6 +88,7 @@ export function Navbar({ activeSection = 'hero' }: NavbarProps) {
             <button
               key={item.id}
               onClick={() => scrollTo(item.id)}
+              aria-current={activeSection === item.id ? 'location' : undefined}
               className={`transition-colors duration-200 hover:text-white cursor-pointer relative py-1 ${
                 activeSection === item.id ? 'text-purple-400 font-semibold' : ''
               }`}
@@ -104,10 +120,12 @@ export function Navbar({ activeSection = 'hero' }: NavbarProps) {
         <div className="flex items-center gap-2 md:hidden">
           <LanguageToggle />
           <button
+            ref={menuButtonRef}
             onClick={() => setMobileOpen(!mobileOpen)}
-            className="text-white p-2 focus:outline-none cursor-pointer"
+            className="text-white p-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 cursor-pointer"
             aria-label={mobileOpen ? 'Close Menu' : 'Open Menu'}
             aria-expanded={mobileOpen}
+            aria-controls={menuId}
           >
             {mobileOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
           </button>
@@ -116,13 +134,15 @@ export function Navbar({ activeSection = 'hero' }: NavbarProps) {
 
       {/* Mobile Drawer Menu */}
       {mobileOpen && (
-        <div className="md:hidden fixed inset-x-0 top-[57px] bg-[#09090b]/95 backdrop-blur-2xl border-b border-neutral-800 px-6 py-8 flex flex-col gap-6 shadow-2xl animate-in fade-in duration-200">
+        // Directly under the header, whatever its height, and scrollable on short screens
+        <div ref={menuRef} id={menuId} className="md:hidden absolute inset-x-0 top-full max-h-[calc(100dvh-5rem)] overflow-y-auto overscroll-contain bg-[#09090b]/95 backdrop-blur-2xl border-b border-neutral-800 px-6 py-8 flex flex-col gap-6 shadow-2xl animate-in fade-in duration-200">
           <nav className="flex flex-col gap-4">
             {navItems.map((item) => (
               <button
                 key={item.id}
                 onClick={() => scrollTo(item.id)}
-                className="text-left text-base font-medium tracking-wide text-neutral-300 hover:text-purple-400 transition-colors py-2 border-b border-neutral-800/50"
+                aria-current={activeSection === item.id ? 'location' : undefined}
+                className="text-start text-base font-medium tracking-wide text-neutral-300 hover:text-purple-400 transition-colors py-2 border-b border-neutral-800/50"
               >
                 {item.label}
               </button>

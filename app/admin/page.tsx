@@ -37,6 +37,45 @@ type TabType = 'works' | 'contact' | 'sections' | 'backup'
 type RowKey = 'row1' | 'row2' | 'row3' | 'row4'
 type SectionKey = 'hero' | 'chapter1' | 'chapter2' | 'chapter3' | 'works' | 'contact' | 'footer'
 
+const sessionExpiredMessage = 'انتهت الجلسة، يرجى تسجيل الدخول من جديد'
+const notLoadedMessage = 'لم يتم تحميل محتوى الموقع الحالي، لذلك تم إيقاف الحفظ والاستيراد حتى لا يُستبدل. أعد تحميل الصفحة وحاول مجدداً.'
+const notFreshMessage = 'الحفظ متوقف: تخزين الموقع غير مربوط، أو انتهت الجلسة. أعد تحميل الصفحة، وإذا استمرت المشكلة اربط Vercel Blob بالمشروع.'
+
+interface ApiResult {
+  success?: boolean
+  error?: string
+  url?: string
+  data?: unknown
+  fresh?: boolean
+  version?: unknown
+}
+
+// Error pages from the hosting platform are not JSON
+async function readJson(res: Response): Promise<ApiResult | null> {
+  return res.json().catch(() => null)
+}
+
+function hasShape(value: unknown, template: unknown): boolean {
+  if (Array.isArray(template)) {
+    return Array.isArray(value) && value.every((item) => typeof item === 'string')
+  }
+  if (template && typeof template === 'object') {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+    const fields = value as Record<string, unknown>
+    return Object.entries(template).every(([key, field]) => hasShape(fields[key], field))
+  }
+  return typeof value === typeof template
+}
+
+// The dashboard reads every one of these fields without checking, so a single
+// missing section would crash it
+function isSiteContent(value: unknown): value is SiteContent {
+  if (!hasShape(value, { contact: {} })) return false
+  const { contact } = value as SiteContent
+  const optional = { whatsapp: contact.whatsapp ?? '', instagram: contact.instagram ?? '' }
+  return hasShape({ ...(value as SiteContent), contact: { ...contact, ...optional } }, defaultSiteContent)
+}
+
 export default function AdminPage() {
   // Authentication State
   const [isAuthenticated, setIsAuthenticated] = useState(false)
@@ -55,6 +94,19 @@ export default function AdminPage() {
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null)
   const [hasChanges, setHasChanges] = useState(false)
 
+  // Until a load succeeds the form holds the built-in defaults, and saving those
+  // would replace the live content
+  const contentLoadedRef = useRef(false)
+  const blockedMessageRef = useRef(notLoadedMessage)
+  // Set when the session expires, so that the next login keeps the edits in memory
+  const keepContentRef = useRef(false)
+  // The stored version that the content in memory is based on. It is kept together with
+  // the edits, so the server can refuse (409) a save over content someone else changed.
+  const versionRef = useRef('')
+  // A logout drops the content, so a late answer to an older request must not touch what
+  // the next login loads
+  const logoutCountRef = useRef(0)
+
   // Active Navigation & Sub-navigation
   const [activeTab, setActiveTab] = useState<TabType>('works')
   const [activeRow, setActiveRow] = useState<RowKey>('row1')
@@ -69,39 +121,87 @@ export default function AdminPage() {
   // Toast auto-clear
   useEffect(() => {
     if (toast) {
-      const timer = setTimeout(() => setToast(null), 4000)
+      const timer = setTimeout(() => setToast(null), toast.type === 'error' ? 10000 : 4000)
       return () => clearTimeout(timer)
     }
   }, [toast])
 
   // Check Session Auth on mount
   useEffect(() => {
-    const savedAuth = sessionStorage.getItem('halo_admin_session')
-    if (savedAuth === 'true') {
-      setIsAuthenticated(true)
+    let active = true
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 10000)
+
+    const checkSession = async () => {
+      let authenticated = false
+      try {
+        const res = await fetch('/api/admin/session', { cache: 'no-store', signal: controller.signal })
+        const json = await res.json()
+        authenticated = json?.data?.authenticated === true
+      } catch {
+        // Server unreachable: show the login screen
+      }
+      clearTimeout(timer)
+      if (!active) return
+      setIsAuthenticated(authenticated)
+      setAuthChecking(false)
     }
-    setAuthChecking(false)
+    checkSession()
+
+    return () => {
+      active = false
+      clearTimeout(timer)
+      controller.abort()
+    }
   }, [])
 
   // Fetch initial content once authenticated
   useEffect(() => {
     if (!isAuthenticated) return
+    if (keepContentRef.current) {
+      keepContentRef.current = false
+      return
+    }
+
+    let active = true
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 20000)
 
     const loadContent = async () => {
       try {
-        const res = await fetch('/api/content', { cache: 'no-store' })
-        const json = await res.json()
-        if (json.success && json.data) {
-          setContent(json.data)
-          setOriginalContent(json.data)
+        const res = await fetch('/api/content', { cache: 'no-store', signal: controller.signal })
+        const json = await readJson(res)
+        if (!active) return
+        if (!res.ok || !json?.success || !isSiteContent(json.data)) {
+          throw new Error(json?.error || `Unexpected response (${res.status})`)
+        }
+        setContent(json.data)
+        setOriginalContent(json.data)
+        // Only an answer marked fresh came straight from the store; a public or bundled
+        // copy may be older, so it can be viewed but not saved back
+        contentLoadedRef.current = json.fresh === true && typeof json.version === 'string'
+        versionRef.current = typeof json.version === 'string' ? json.version : ''
+        if (!contentLoadedRef.current) {
+          blockedMessageRef.current = notFreshMessage
+          setToast({ message: notFreshMessage, type: 'error' })
         }
       } catch (err) {
+        if (!active) return
         console.error('Failed to load content from API:', err)
+        blockedMessageRef.current = notLoadedMessage
+        setToast({ message: notLoadedMessage, type: 'error' })
       } finally {
-        setIsLoading(false)
+        clearTimeout(timer)
+        if (active) setIsLoading(false)
       }
     }
     loadContent()
+
+    return () => {
+      active = false
+      clearTimeout(timer)
+      controller.abort()
+    }
   }, [isAuthenticated])
 
   // Check dirty state
@@ -126,14 +226,13 @@ export default function AdminPage() {
         }),
       })
 
-      const data = await res.json()
-      if (data.success) {
+      const data = await readJson(res)
+      if (data?.success) {
         setIsAuthenticated(true)
-        sessionStorage.setItem('halo_admin_session', 'true')
         setUsernameInput('')
         setPasswordInput('')
       } else {
-        setAuthError(data.error || 'اسم المستخدم أو كلمة المرور غير صحيحة')
+        setAuthError(data?.error || 'حدث خطأ في الاتصال بالخادم')
       }
     } catch {
       setAuthError('حدث خطأ في الاتصال بالخادم')
@@ -142,28 +241,61 @@ export default function AdminPage() {
     }
   }
 
+  // Back to the login screen without touching the edits in memory
+  const handleSessionExpired = (message?: string) => {
+    keepContentRef.current = contentLoadedRef.current
+    setIsLoading(!keepContentRef.current)
+    setToast(null)
+    setAuthError(message || sessionExpiredMessage)
+    setIsAuthenticated(false)
+  }
+
   // Handle Logout
-  const handleLogout = () => {
-    sessionStorage.removeItem('halo_admin_session')
+  const handleLogout = async () => {
+    try {
+      const res = await fetch('/api/admin/logout', { method: 'POST' })
+      if (!res.ok) throw new Error(`Unexpected response (${res.status})`)
+    } catch {
+      setToast({ message: 'تعذر تسجيل الخروج، يرجى المحاولة مجدداً', type: 'error' })
+      return
+    }
+    logoutCountRef.current++
+    contentLoadedRef.current = false
+    keepContentRef.current = false
+    setIsLoading(true)
+    setAuthError('')
     setIsAuthenticated(false)
   }
 
   // Save changes
   const handleSaveAll = async () => {
+    if (!contentLoadedRef.current) {
+      setToast({ message: blockedMessageRef.current, type: 'error' })
+      return
+    }
     setIsSaving(true)
+    const logoutCount = logoutCountRef.current
     try {
       const res = await fetch('/api/content', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json; charset=utf-8' },
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'x-content-version': versionRef.current,
+        },
         body: JSON.stringify(content),
       })
-      const data = await res.json()
-      if (data.success) {
+      const data = await readJson(res)
+      if (logoutCount !== logoutCountRef.current) return
+      if (res.status === 401) {
+        handleSessionExpired(data?.error)
+      } else if (data?.success) {
+        if (typeof data.version === 'string') versionRef.current = data.version
         setOriginalContent(content)
         setHasChanges(false)
         setToast({ message: 'تم حفظ كافة التعديلات بنجاح وتم تحديث الموقع مباشرة! ✨', type: 'success' })
       } else {
-        setToast({ message: data.error || 'حدث خطأ أثناء الحفظ', type: 'error' })
+        // Includes 409: the edits stay in memory, so they can still be exported
+        setToast({ message: data?.error || 'حدث خطأ أثناء الحفظ', type: 'error' })
       }
     } catch {
       setToast({ message: 'حدث خطأ في الاتصال بالخادم', type: 'error' })
@@ -183,13 +315,23 @@ export default function AdminPage() {
   // Reset to default factory content
   const handleFactoryReset = async () => {
     if (confirm('تحذير: هل أنت متأكد من رغبتك في استعادة الإعدادات والنصوص الأصلية الافتراضية بالكامل؟')) {
+      const logoutCount = logoutCountRef.current
       try {
         const res = await fetch('/api/content', { method: 'PUT' })
-        const data = await res.json()
-        if (data.success && data.data) {
+        const data = await readJson(res)
+        if (logoutCount !== logoutCountRef.current) return
+        if (res.status === 401) {
+          handleSessionExpired(data?.error)
+        } else if (data?.success && isSiteContent(data.data)) {
           setContent(data.data)
           setOriginalContent(data.data)
+          if (typeof data.version === 'string') {
+            versionRef.current = data.version
+            contentLoadedRef.current = true
+          }
           setToast({ message: 'تمت استعادة الإعدادات الأصلية بنجاح!', type: 'success' })
+        } else {
+          setToast({ message: data?.error || 'فشلت استعادة الإعدادات', type: 'error' })
         }
       } catch {
         setToast({ message: 'فشلت استعادة الإعدادات', type: 'error' })
@@ -203,6 +345,7 @@ export default function AdminPage() {
     if (!file) return
 
     setIsUploading(true)
+    const logoutCount = logoutCountRef.current
     const formData = new FormData()
     formData.append('file', file)
 
@@ -211,19 +354,24 @@ export default function AdminPage() {
         method: 'POST',
         body: formData,
       })
-      const result = await res.json()
-      if (result.success && result.url) {
-        const updatedRow = [...(content.portfolioWall[activeRow] || []), result.url]
-        setContent({
-          ...content,
+      const result = await readJson(res)
+      if (logoutCount !== logoutCountRef.current) return
+      const url = result?.url
+      if (res.status === 401) {
+        handleSessionExpired(result?.error)
+      } else if (result?.success && url) {
+        // Edits made while the upload was running must survive it
+        setContent((current) => ({
+          ...current,
           portfolioWall: {
-            ...content.portfolioWall,
-            [activeRow]: updatedRow,
+            ...current.portfolioWall,
+            [activeRow]: [...(current.portfolioWall[activeRow] || []), url],
           },
-        })
+        }))
         setToast({ message: 'تم رفع الصورة وإضافتها بنجاح!', type: 'success' })
       } else {
-        setToast({ message: result.error || 'فشل رفع الصورة', type: 'error' })
+        const fallback = res.status === 413 ? 'حجم الصورة أكبر من الحد المسموح' : 'فشل رفع الصورة'
+        setToast({ message: result?.error || fallback, type: 'error' })
       }
     } catch {
       setToast({ message: 'حدث خطأ أثناء رفع الصورة', type: 'error' })
@@ -291,12 +439,18 @@ export default function AdminPage() {
   // Import JSON
   const handleImportJSON = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
+    // Lets the same file be picked again after it has been corrected
+    e.target.value = ''
     if (!file) return
+    if (!contentLoadedRef.current) {
+      setToast({ message: blockedMessageRef.current, type: 'error' })
+      return
+    }
     const reader = new FileReader()
     reader.onload = (event) => {
       try {
-        const parsed = JSON.parse(event.target?.result as string)
-        if (parsed.sections && parsed.contact && parsed.portfolioWall) {
+        const parsed: unknown = JSON.parse(event.target?.result as string)
+        if (isSiteContent(parsed)) {
           setContent(parsed)
           setToast({ message: 'تم استيراد ملف النسخة الاحتياطية بنجاح! اضغط حفظ لاعتماده.', type: 'success' })
         } else {
@@ -309,8 +463,9 @@ export default function AdminPage() {
     reader.readAsText(file)
   }
 
-  // Initial Auth Checking Screen
-  if (authChecking) {
+  // Initial Auth Checking Screen, also shown until the first load after a login has ended:
+  // anything typed before that would be overwritten by the loaded content
+  if (authChecking || (isAuthenticated && isLoading)) {
     return (
       <div className="min-h-screen bg-[#09090b] flex items-center justify-center text-white">
         <div className="w-8 h-8 rounded-full border-2 border-purple-500 border-t-transparent animate-spin" />
@@ -333,8 +488,10 @@ export default function AdminPage() {
                 <Image src="/logo.png" alt="Halo Logo" fill className="object-contain" priority />
               </div>
               <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-1 font-sans">
-                HALO<span className="text-purple-400">.</span>
-                <span className="text-xs uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 font-mono mr-2 border border-purple-500/30">
+                <span dir="ltr">
+                  HALO<span className="text-purple-400">.</span>
+                </span>
+                <span className="text-xs uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 font-mono ms-2 border border-purple-500/30">
                   لوحة التحكم
                 </span>
               </h1>
@@ -460,7 +617,7 @@ export default function AdminPage() {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-lg font-bold tracking-tight text-white font-sans">
+                <span dir="ltr" className="text-lg font-bold tracking-tight text-white font-sans">
                   HALO<span className="text-purple-400">.</span>
                 </span>
                 <span className="text-[10px] font-mono tracking-wider uppercase px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30">

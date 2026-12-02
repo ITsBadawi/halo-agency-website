@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
-@import 'shadcn/tailwind.css';
+@import './shadcn-tailwind.css';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -20,6 +20,7 @@
   --primary: #b6a0ff;
   --primary-foreground: #0b0b0c;
   --border: #2a292c;
+  /* app/layout.tsx replaces both with the families it loads through next/font */
   --font-body: 'Inter', Arial, sans-serif;
   --font-display: 'DM Serif Display', Georgia, serif;
   --muted: #99969a;
@@ -37,6 +38,15 @@ html {
   scroll-snap-type: y mandatory;
   overflow-x: hidden;
   max-width: 100vw;
+  /* Arabic has no italic: a slanted copy of the upright letters reads as a mistake */
+  font-synthesis-style: none;
+}
+
+/* Monospaced fonts have no Arabic letters, and the one that is used instead (Courier New) forces
+   every Arabic letter into the same width. Arabic text in the mono style takes the body font;
+   left-to-right values such as the phone number and the e-mail address keep the mono style. */
+html[lang='ar'] .font-mono:not([dir='ltr']) {
+  font-family: var(--font-body);
 }
 
 .snap-section {
@@ -148,6 +158,20 @@ img {
 
 .animate-marquee-reverse-medium {
   animation: marqueeReverse 90s linear infinite;
+}
+
+/* Visitors who asked their system for less motion get still versions of the endless animations */
+@media (prefers-reduced-motion: reduce) {
+  .animate-spin-extremely-slow,
+  .animate-marquee,
+  .animate-marquee-slow,
+  .animate-marquee-reverse-slow,
+  .animate-marquee-medium,
+  .animate-marquee-reverse-medium,
+  .luxury-text-shimmer,
+  .animate-pulse {
+    animation: none;
+  }
 }
 
 /* Luxury scrollbar */

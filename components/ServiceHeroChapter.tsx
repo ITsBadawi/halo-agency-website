@@ -2,6 +2,7 @@
 
 import React from 'react'
 import { motion, type Variants } from 'framer-motion'
+import { LazyVideo } from '@/components/LazyVideo'
 
 interface ServiceHeroChapterProps {
   id: string
@@ -11,7 +12,8 @@ interface ServiceHeroChapterProps {
   highlightWord?: string
   phrase: string
   videoSrc: string
-  align?: 'left' | 'right'
+  // Logical side: 'start' is the left in English and the right in Arabic
+  align?: 'start' | 'end'
 }
 
 const containerVariants: Variants = {
@@ -110,9 +112,9 @@ export function ServiceHeroChapter({
   highlightWord,
   phrase,
   videoSrc,
-  align = 'left',
+  align = 'start',
 }: ServiceHeroChapterProps) {
-  const isRight = align === 'right'
+  const isEnd = align === 'end'
 
   return (
     <section
@@ -121,16 +123,10 @@ export function ServiceHeroChapter({
       aria-label={`${chapterNumber} ${title}`}
     >
       {/* Background Full-Screen Cinematic Video */}
-      <video
-        autoPlay
-        loop
-        muted
-        playsInline
-        preload="metadata"
+      <LazyVideo
+        src={videoSrc}
         className="absolute inset-0 w-full h-full object-cover select-none pointer-events-none filter brightness-90 contrast-[1.05]"
-      >
-        <source src={videoSrc} type="video/mp4" />
-      </video>
+      />
 
       {/* Cinematic Vignette & Ambient Gradient Overlays for Pure Text Legibility */}
       <div className="absolute inset-0 bg-gradient-to-t from-[#09090b]/90 via-black/30 to-black/40 pointer-events-none" />
@@ -144,7 +140,7 @@ export function ServiceHeroChapter({
       <div className="relative z-10 w-full max-w-7xl mx-auto px-6 sm:px-12 lg:px-16 pb-20 sm:pb-0">
         <div
           className={`w-full flex ${
-            isRight ? 'justify-start sm:justify-end text-left sm:text-right' : 'justify-start text-left'
+            isEnd ? 'justify-start sm:justify-end text-start sm:text-end' : 'justify-start text-start'
           }`}
         >
           <motion.div
@@ -153,12 +149,12 @@ export function ServiceHeroChapter({
             viewport={{ once: false, amount: 0.25, margin: '-40px' }}
             variants={containerVariants}
             style={{ perspective: 1200 }}
-            className={`max-w-xl flex flex-col ${isRight ? 'items-start sm:items-end' : 'items-start'}`}
+            className={`max-w-xl flex flex-col ${isEnd ? 'items-start sm:items-end' : 'items-start'}`}
           >
             {/* Elegant Chapter Index (Harmonious with Headline) */}
             <motion.div
               variants={badgeVariants}
-              className={`mb-4 flex ${isRight ? 'justify-start sm:justify-end' : 'justify-start'}`}
+              className={`mb-4 flex ${isEnd ? 'justify-start sm:justify-end' : 'justify-start'}`}
             >
               <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-black/40 backdrop-blur-xl border border-white/15 shadow-xl shadow-black/50">
                 <span className="w-1.5 h-1.5 rounded-full bg-purple-400 shadow-[0_0_8px_rgba(168,85,247,0.9)]" />
@@ -199,9 +195,9 @@ export function ServiceHeroChapter({
             <motion.p
               variants={subtitleVariants}
               className={`text-sm sm:text-base md:text-lg text-neutral-200/90 font-normal leading-relaxed drop-shadow-[0_1px_10px_rgba(0,0,0,0.95)] ${
-                isRight
-                  ? 'text-left sm:text-right sm:ml-auto max-w-sm sm:max-w-[390px]'
-                  : 'text-left max-w-lg'
+                isEnd
+                  ? 'text-start sm:text-end sm:ms-auto max-w-sm sm:max-w-[390px]'
+                  : 'text-start max-w-lg'
               }`}
             >
               {phrase}
